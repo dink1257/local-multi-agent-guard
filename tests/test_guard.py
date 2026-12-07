@@ -141,6 +141,35 @@ class TestGuard(unittest.TestCase):
         self.assertEqual(proc.returncode, 2)
         self.assertIn("127.0.0.1", proc.stderr)
 
+    def test_evolve_memory_loads_dotenv(self) -> None:
+        script = Path(__file__).resolve().parent.parent / "src" / "evolve_memory.py"
+        with tempfile.TemporaryDirectory() as td:
+            Path(td, ".env").write_text(
+                "REMOTE_AGENT_SSH_HOST=demo@192.0.2.99\n", encoding="utf-8"
+            )
+            env = os.environ.copy()
+            env.pop("REMOTE_AGENT_SSH_HOST", None)
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    (
+                        "import sys; sys.path.insert(0, sys.argv[1]); "
+                        "import evolve_memory; "
+                        "print(evolve_memory.build_parser().parse_args(['show-memory']).ssh_host)"
+                    ),
+                    str(script.parent),
+                ],
+                cwd=td,
+                env=env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            self.assertEqual(proc.returncode, 0)
+            self.assertEqual(proc.stdout.strip(), "demo@192.0.2.99")
+
 
 if __name__ == "__main__":
     unittest.main()

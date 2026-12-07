@@ -18,6 +18,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import guard as _guard  # noqa: E402,F401  # 触发 .env 自动加载
+
 
 def run_remote_python(
     ssh_host: str,
