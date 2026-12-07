@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import os
 import subprocess
 import sys
@@ -169,6 +170,27 @@ class TestGuard(unittest.TestCase):
             )
             self.assertEqual(proc.returncode, 0)
             self.assertEqual(proc.stdout.strip(), "demo@192.0.2.99")
+
+    def test_append_transcript_creates_daily_markdown(self) -> None:
+        log_dir = Path(self.tmpdir.name) / "collab_logs"
+        guard.append_transcript(
+            str(log_dir),
+            target="remote_agent",
+            model="m-demo",
+            status="OK",
+            duration_ms=321,
+            prompt_text="请测试留痕",
+            response_text="留痕成功",
+            usage_source="measured",
+            total_tokens=99,
+        )
+        md_file = log_dir / f"{dt.date.today().isoformat()}.md"
+        self.assertTrue(md_file.is_file())
+        content = md_file.read_text(encoding="utf-8")
+        self.assertIn("remote_agent", content)
+        self.assertIn("tokens=99 (measured)", content)
+        self.assertIn("请测试留痕", content)
+        self.assertIn("留痕成功", content)
 
 
 if __name__ == "__main__":

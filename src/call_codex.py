@@ -151,6 +151,7 @@ def main() -> int:
     final_status = "ERROR"
     final_rc = 1
     resp_chars = 0
+    resp_text_log = ""
     finalize_ok = True
 
     try:
@@ -184,6 +185,7 @@ def main() -> int:
             if reply_path.is_file()
             else ""
         )
+        resp_text_log = reply_text or (proc.stdout or proc.stderr or "").strip()
         resp_chars = len(reply_text) if reply_text else len(proc.stdout or "")
 
         if args.raw:
@@ -209,6 +211,7 @@ def main() -> int:
     except subprocess.TimeoutExpired:
         final_rc = guard.EXIT_TIMEOUT
         final_status = "TIMEOUT"
+        resp_text_log = f"[TIMEOUT] 执行超过 {args.timeout} 秒"
         print(
             f"[BLOCKED][TIMEOUT] codex 执行超过 {args.timeout} 秒，已强杀进程。",
             file=sys.stderr,
@@ -216,6 +219,7 @@ def main() -> int:
     except Exception as exc:
         final_rc = 1
         final_status = "ERROR"
+        resp_text_log = f"[ERROR] {exc}"
         print(f"[CODEX][ERROR] {exc}", file=sys.stderr)
     finally:
         duration_ms = round((time.monotonic() - t0) * 1000)
@@ -228,6 +232,17 @@ def main() -> int:
             response_chars=resp_chars,
             usage_source="subscription_est",
         )
+        if not args.no_transcript:
+            guard.append_transcript(
+                args.log_dir,
+                target="codex",
+                model=args.model or "",
+                status=final_status,
+                duration_ms=duration_ms,
+                prompt_text=prompt_text,
+                response_text=resp_text_log,
+                usage_source="subscription_est",
+            )
         if temp_output_path and os.path.exists(temp_output_path):
             try:
                 os.remove(temp_output_path)

@@ -50,6 +50,7 @@ _load_dotenv_if_present()
 DEFAULT_QUOTA_FILE = os.environ.get(
     "GUARD_LEDGER_PATH", "./data/tri_agent_ledger.db"
 )
+DEFAULT_LOG_DIR = os.environ.get("GUARD_LOG_DIR", "./data/collab_logs")
 DEFAULT_MAX_PER_HOUR = 5
 DEFAULT_MAX_PER_DAY = 15
 DEFAULT_MAX_PROMPT_CHARS = 12000
@@ -97,6 +98,16 @@ def add_guard_args(parser: argparse.ArgumentParser) -> None:
         "--force",
         action="store_true",
         help="人工显式放行长度与配额限制（无法绕过防递归锁与台账损坏拦截）",
+    )
+    parser.add_argument(
+        "--log-dir",
+        default=DEFAULT_LOG_DIR,
+        help=f"可读对话留痕目录（默认：{DEFAULT_LOG_DIR}）",
+    )
+    parser.add_argument(
+        "--no-transcript",
+        action="store_true",
+        help="本次不写入可读 Markdown 对话留痕",
     )
 
 
@@ -264,6 +275,50 @@ def enforce_and_record(
                 pass
 
 
+def append_transcript(
+    log_dir: str,
+    target: str,
+    model: str,
+    status: str,
+    duration_ms: int,
+    prompt_text: str,
+    response_text: str,
+    usage_source: str = "",
+    total_tokens: Optional[int] = None,
+) -> None:
+    """将每次交互的发出内容与原始回复追加写入按天归档的 Markdown 留痕文件。"""
+    try:
+        now = dt.datetime.now()
+        dir_path = Path(log_dir)
+        dir_path.mkdir(parents=True, exist_ok=True)
+        md_path = dir_path / f"{now.date().isoformat()}.md"
+
+        is_new = not md_path.exists()
+        tok_part = (
+            f"tokens={total_tokens} ({usage_source})"
+            if usage_source == "measured" and total_tokens is not None
+            else (usage_source or "N/A")
+        )
+        model_label = model or "(default)"
+        entry = (
+            (f"# 多智能体协同对话留痕（{now.date().isoformat()}）\n\n" if is_new else "")
+            + f"## {now.strftime('%H:%M:%S')} | {target} | model={model_label} | "
+            + f"{status} | {max(0, int(duration_ms))}ms | {tok_part}\n\n"
+            + "**发出内容：**\n\n"
+            + "````text\n"
+            + (prompt_text or "").rstrip()
+            + "\n````\n\n"
+            + "**原始回复：**\n\n"
+            + "````text\n"
+            + ((response_text or "").rstrip() or "(无回复内容)")
+            + "\n````\n\n---\n\n"
+        )
+        with md_path.open("a", encoding="utf-8") as f:
+            f.write(entry)
+    except Exception as exc:
+        print(f"[WARN][TRANSCRIPT] 写入对话留痕失败: {exc}", file=sys.stderr)
+
+
 def finalize_record(
     quota_file: str,
     row_id: Optional[int],
@@ -327,6 +382,50 @@ def finalize_record(
                 conn.close()
             except Exception:
                 pass
+
+
+def append_transcript(
+    log_dir: str,
+    target: str,
+    model: str,
+    status: str,
+    duration_ms: int,
+    prompt_text: str,
+    response_text: str,
+    usage_source: str = "",
+    total_tokens: Optional[int] = None,
+) -> None:
+    """将每次交互的发出内容与原始回复追加写入按天归档的 Markdown 留痕文件。"""
+    try:
+        now = dt.datetime.now()
+        dir_path = Path(log_dir)
+        dir_path.mkdir(parents=True, exist_ok=True)
+        md_path = dir_path / f"{now.date().isoformat()}.md"
+
+        is_new = not md_path.exists()
+        tok_part = (
+            f"tokens={total_tokens} ({usage_source})"
+            if usage_source == "measured" and total_tokens is not None
+            else (usage_source or "N/A")
+        )
+        model_label = model or "(default)"
+        entry = (
+            (f"# 多智能体协同对话留痕（{now.date().isoformat()}）\n\n" if is_new else "")
+            + f"## {now.strftime('%H:%M:%S')} | {target} | model={model_label} | "
+            + f"{status} | {max(0, int(duration_ms))}ms | {tok_part}\n\n"
+            + "**发出内容：**\n\n"
+            + "````text\n"
+            + (prompt_text or "").rstrip()
+            + "\n````\n\n"
+            + "**原始回复：**\n\n"
+            + "````text\n"
+            + ((response_text or "").rstrip() or "(无回复内容)")
+            + "\n````\n\n---\n\n"
+        )
+        with md_path.open("a", encoding="utf-8") as f:
+            f.write(entry)
+    except Exception as exc:
+        print(f"[WARN][TRANSCRIPT] 写入对话留痕失败: {exc}", file=sys.stderr)
 
 
 def query_summary(quota_file: str, days: int = 1) -> List[Dict[str, Any]]:

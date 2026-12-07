@@ -146,6 +146,7 @@ def main() -> int:
     final_status = "ERROR"
     final_rc = 1
     resp_chars = 0
+    resp_text_log = ""
     finalize_ok = True
 
     try:
@@ -162,6 +163,7 @@ def main() -> int:
             env=env,
             timeout=args.timeout,
         )
+        resp_text_log = (proc.stdout or proc.stderr or "").strip()
         resp_chars = len((proc.stdout or "").strip())
 
         if args.raw:
@@ -185,6 +187,7 @@ def main() -> int:
     except subprocess.TimeoutExpired:
         final_rc = guard.EXIT_TIMEOUT
         final_status = "TIMEOUT"
+        resp_text_log = f"[TIMEOUT] 执行超过 {args.timeout} 秒"
         print(
             f"[BLOCKED][TIMEOUT] agy 执行超过 {args.timeout} 秒，已强杀进程。",
             file=sys.stderr,
@@ -192,6 +195,7 @@ def main() -> int:
     except Exception as exc:
         final_rc = 1
         final_status = "ERROR"
+        resp_text_log = f"[ERROR] {exc}"
         print(f"[AGY][ERROR] {exc}", file=sys.stderr)
     finally:
         duration_ms = round((time.monotonic() - t0) * 1000)
@@ -204,6 +208,17 @@ def main() -> int:
             response_chars=resp_chars,
             usage_source="subscription_est",
         )
+        if not args.no_transcript:
+            guard.append_transcript(
+                args.log_dir,
+                target="agy",
+                model=args.model or "",
+                status=final_status,
+                duration_ms=duration_ms,
+                prompt_text=prompt_text,
+                response_text=resp_text_log,
+                usage_source="subscription_est",
+            )
 
     if not finalize_ok and final_rc == 0:
         return guard.EXIT_LEDGER_ERROR

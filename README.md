@@ -53,7 +53,7 @@ flowchart LR
 | **1. 物理防递归锁** | 环境变量 `TRI_AGENT_HOP` 逐层递增，`>= 1` 即熔断 | `41` | 从操作系统层彻底杜绝 `A -> B -> A` 乒乓死循环，**`--force` 也无法绕过** |
 | **2. 输入长度上限** | 单次提示词默认上限 `12,000` 字符 | `43` | 强制主控先提炼结构化摘要，避免直接灌入超大日志 |
 | **3. SQLite 原子配额** | `BEGIN IMMEDIATE` 事务统计小时/日次数（默认 `5 / 15`） | `42` / `44` | 并发不漏记；台账损坏或被截断为 `0` 字节时 **Fail-Closed** 拒绝放行 |
-| **4. 硬超时与分口径台账** | 默认 `180` 秒强杀超时进程，结束回写生命周期状态 | `124` | 防止工具卡死空转；`summary` 严格区分 `measured` 与 `subscription_est` |
+| **4. 硬超时与分口径台账** | 默认 `180` 秒强杀超时进程，结束回写生命周期状态 | `124` | 防止工具卡死空转；`summary` 严格区分 `measured` 与 `subscription_est`；默认按天自动留痕至 `./data/collab_logs/YYYY-MM-DD.md`（可传 `--no-transcript` 关闭） |
 
 ---
 
@@ -140,7 +140,7 @@ flowchart LR
 | **1. Recursion Hop Lock** | `TRI_AGENT_HOP` env var incremented per hop; blocks at `>= 1` | `41` | OS-level prevention of `A -> B -> A` loops; **cannot be bypassed with `--force`** |
 | **2. Prompt Length Cap** | Default `12,000` characters per call | `43` | Forces concise summaries before invoking downstream agents |
 | **3. SQLite Atomic Quota** | `BEGIN IMMEDIATE` transaction checks hourly/daily caps (`5 / 15`) | `42` / `44` | Prevents race conditions; **Fail-Closed** on corrupt or 0-byte truncated DBs |
-| **4. Hard Timeout & Ledger** | Default `180s` process kill + lifecycle finalization | `124` | Avoids hanging calls; `summary` strictly separates `measured` vs. `subscription_est` |
+| **4. Hard Timeout & Ledger** | Default `180s` process kill + lifecycle finalization | `124` | Avoids hanging calls; `summary` strictly separates `measured` vs. `subscription_est`; auto-logs daily Markdown transcripts to `./data/collab_logs/YYYY-MM-DD.md` (`--no-transcript` to disable) |
 
 ---
 

@@ -188,6 +188,7 @@ def main() -> int:
     final_status = "ERROR"
     final_rc = 1
     resp_chars = 0
+    resp_text_log = ""
     usage_source = "api_unreported"
     p_tok: Optional[int] = None
     c_tok: Optional[int] = None
@@ -234,6 +235,7 @@ def main() -> int:
                 print(proc.stdout.rstrip())
             if proc.stderr:
                 print(proc.stderr.rstrip(), file=sys.stderr)
+            resp_text_log = (proc.stderr or proc.stdout or f"exit={proc.returncode}").strip()
             final_rc = proc.returncode
             final_status = "ERROR"
         else:
@@ -243,6 +245,7 @@ def main() -> int:
 
             data = json.loads(raw_out)
             content = str(data["choices"][0]["message"]["content"]).strip()
+            resp_text_log = content
             resp_chars = len(content)
 
             usage = data.get("usage")
@@ -264,6 +267,7 @@ def main() -> int:
     except subprocess.TimeoutExpired:
         final_rc = guard.EXIT_TIMEOUT
         final_status = "TIMEOUT"
+        resp_text_log = f"[TIMEOUT] 执行超过 {args.timeout} 秒"
         print(
             f"[BLOCKED][TIMEOUT] 远端 Agent 执行超过 {args.timeout} 秒，已强杀进程。",
             file=sys.stderr,
@@ -271,6 +275,7 @@ def main() -> int:
     except Exception as exc:
         final_rc = 1
         final_status = "ERROR"
+        resp_text_log = f"[ERROR] {exc}"
         print(f"[REMOTE_AGENT][ERROR] {exc}", file=sys.stderr)
     finally:
         duration_ms = round((time.monotonic() - t0) * 1000)
@@ -286,6 +291,18 @@ def main() -> int:
             completion_tokens=c_tok,
             total_tokens=t_tok,
         )
+        if not args.no_transcript:
+            guard.append_transcript(
+                args.log_dir,
+                target="remote_agent",
+                model=args.model,
+                status=final_status,
+                duration_ms=duration_ms,
+                prompt_text=prompt_text,
+                response_text=resp_text_log,
+                usage_source=usage_source,
+                total_tokens=t_tok,
+            )
 
     if not finalize_ok and final_rc == 0:
         return guard.EXIT_LEDGER_ERROR
