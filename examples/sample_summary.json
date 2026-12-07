@@ -1,0 +1,32 @@
+[
+  {
+    "local_date": "2026-01-15",
+    "target": "codex",
+    "model": "example-coding-model",
+    "usage_source": "subscription_est",
+    "calls": 2,
+    "ok_calls": 2,
+    "fail_calls": 0,
+    "total_duration_ms": 48210,
+    "total_prompt_chars": 1640,
+    "total_response_chars": 1920,
+    "measured_prompt_tokens": null,
+    "measured_completion_tokens": null,
+    "measured_total_tokens": null
+  },
+  {
+    "local_date": "2026-01-15",
+    "target": "remote_agent",
+    "model": "example-private-agent",
+    "usage_source": "measured",
+    "calls": 2,
+    "ok_calls": 2,
+    "fail_calls": 0,
+    "total_duration_ms": 4120,
+    "total_prompt_chars": 1640,
+    "total_response_chars": 1350,
+    "measured_prompt_tokens": 24100,
+    "measured_completion_tokens": 980,
+    "measured_total_tokens": 25080
+  }
+]

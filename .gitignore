@@ -1,0 +1,25 @@
+# 环境与密钥文件
+.env
+.env.*
+!.env.example
+
+# 运行时数据与审计台账
+data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+
+# Python 缓存与构建产物
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+
+# 临时与备份文件
+*.bak*
+*.tmp
+.DS_Store
+Thumbs.db
